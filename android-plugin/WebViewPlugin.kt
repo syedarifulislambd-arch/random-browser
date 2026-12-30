@@ -18,15 +18,15 @@ class WebViewPlugin : Plugin() {
 
     @PluginMethod
     fun open(call: PluginCall) {
-        val url     = call.getString("url")    ?: "https://www.instagram.com/"
-        val ua      = call.getString("ua")     ?: ""
-        val stealth = call.getString("stealth")?: ""
-        val server  = call.getString("server") ?: ""
-        val port    = call.getString("port")   ?: ""
-        val user    = call.getString("user")   ?: ""
-        val pass    = call.getString("pass")   ?: ""
-
         try {
+            val url     = call.getString("url")    ?: "https://www.instagram.com/"
+            val ua      = call.getString("ua")     ?: ""
+            val stealth = call.getString("stealth")?: ""
+            val server  = call.getString("server") ?: ""
+            val port    = call.getString("port")   ?: ""
+            val user    = call.getString("user")   ?: ""
+            val pass    = call.getString("pass")   ?: ""
+
             val i = Intent(activity, WebViewActivity::class.java)
             i.putExtra("url", url)
             i.putExtra("ua", ua)
@@ -37,8 +37,8 @@ class WebViewPlugin : Plugin() {
             i.putExtra("pass", pass)
             activity?.startActivity(i)
             call.resolve()
-        } catch (e: Exception) {
-            call.reject(e.message)
+        } catch (e: Throwable) {
+            call.reject("Open error: ${e.message}")
         }
     }
 
@@ -89,7 +89,7 @@ class WebViewPlugin : Plugin() {
                 } else {
                     call.reject("Proxy failed: HTTP $code")
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 call.reject("Proxy test failed: ${e.message}")
             }
         }.start()
