@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0a0a">
+<title>Random Browser</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: #0a0a0a; color: #e8e8e8; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; overflow-x: hidden; }
+  #app { padding: 14px 14px 90px; max-width: 520px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg,#34d399,#60a5fa); display:grid; place-items:center; font-size:18px; }
+  h1 { font-size: 17px; font-weight: 800; letter-spacing:.3px; }
+  .sub { font-size: 11px; color: #888; margin-top: 1px; }
+
+  .card { background: #161616; border: 1px solid #222; border-radius: 16px; padding: 12px; margin-bottom: 10px; }
+  .lbl { display:block; font-size: 10px; letter-spacing: 1px; color: #888; text-transform: uppercase; margin: 4px 0 5px; }
+  input { width: 100%; background: #0a0a0a; border: 1px solid #2a2a2a; color: #e8e8e8; border-radius: 9px; padding: 10px 11px; font-size: 13px; outline: none; font-family: inherit; }
+  input:focus { border-color: #34d399; }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .row3 { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+
+  .btn { width: 100%; border: none; border-radius: 11px; padding: 13px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.primary { background: linear-gradient(135deg,#34d399,#10b981); color:#032117; }
+  .btn.blue { background: #2563eb; color:#fff; }
+  .btn.danger { background:#ef4444; color:#fff; }
+  .btn.violet { background:#8b5cf6; color:#fff; }
+  .btn.test { padding: 10px; font-size: 12px; }
+  .stack { display:flex; flex-direction:column; gap:8px; margin-bottom: 10px; }
+
+  .status { padding: 9px 11px; border-radius: 9px; font-size: 11px; line-height: 1.5;
+    background: #0a0a0a; border: 1px solid #1e1e1e; margin-top: 8px;
+    font-family: "SF Mono", Consolas, monospace; }
+  .status.ok { background: rgba(52,211,153,.1); border-color: rgba(52,211,153,.4); color: #7ee787; }
+  .status.err { background: rgba(248,113,113,.1); border-color: rgba(248,113,113,.4); color: #fca5a5; }
+  .status.idle { color: #666; }
+
+  .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .kv .box { background:#0a0a0a; border:1px solid #1e1e1e; border-radius:9px; padding:7px 9px; }
+  .kv .k { font-size:9px; color:#777; letter-spacing:1px; text-transform:uppercase; }
+  .kv .v { font-size:11px; color:#8ab4f8; font-family:"SF Mono",Consolas,monospace; margin-top:2px; word-break:break-all; }
+
+  .log-card { background:#161616; border:1px solid #222; border-radius:14px; padding:10px; }
+  #log { background:#000; border:1px solid #1e1e1e; border-radius:8px; padding:7px;
+    font-family:"SF Mono",Consolas,monospace; font-size:10px; color:#7ee787;
+    min-height:66px; max-height:130px; overflow-y:auto; white-space:pre-wrap; }
+
+  .dev { position: fixed; bottom: 0; left: 0; right: 0; height: 46px;
+    display:flex; align-items:center; justify-content:center;
+    background: rgba(10,10,10,.96); border-top:1px solid #1e1e1e; }
+  .dev .badge { display:inline-flex; align-items:center; gap:6px; padding:6px 14px;
+    border-radius:999px; background:linear-gradient(135deg,rgba(52,211,153,.12),rgba(96,165,250,.12));
+    border:1px solid rgba(52,211,153,.3); color:#d8f7ea; font-size:11px; font-weight:700; }
+  .note { font-size:10px; color:#666; line-height:1.5; margin-top:5px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">🌐</div>
+    <div>
+      <h1>Random Browser</h1>
+      <div class="sub">Proxy + Random device fingerprint</div>
+    </div>
+  </header>
+
+  <div class="card">
+    <label class="lbl">Target URL</label>
+    <input id="url" type="text" placeholder="https://www.instagram.com/" />
+  </div>
+
+  <div class="card">
+    <label class="lbl">Proxy — manual setup</label>
+    <div class="row3">
+      <input id="p-server" type="text" placeholder="Server · 1.2.3.4" />
+      <input id="p-port" type="text" placeholder="Port · 8080" inputmode="numeric" />
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input id="p-user" type="text" placeholder="Username" />
+      <input id="p-pass" type="password" placeholder="Password" />
+    </div>
+    <button class="btn violet test" id="btn-test" style="margin-top:10px">🧪 Test Proxy</button>
+    <div class="status idle" id="proxy-status">Not tested</div>
+  </div>
+
+  <div class="card">
+    <label class="lbl">Device fingerprint</label>
+    <div class="kv">
+      <div class="box"><div class="k">Device ID</div><div class="v" id="dev-id">—</div></div>
+      <div class="box"><div class="k">Platform</div><div class="v" id="dev-platform">—</div></div>
+      <div class="box"><div class="k">Screen</div><div class="v" id="dev-screen">—</div></div>
+      <div class="box"><div class="k">Timezone</div><div class="v" id="dev-tz">—</div></div>
+      <div class="box"><div class="k">Geo</div><div class="v" id="dev-geo">—</div></div>
+      <div class="box"><div class="k">HW</div><div class="v" id="dev-hw">—</div></div>
+    </div>
+    <div class="note" id="ua-show" style="word-break:break-all"></div>
+  </div>
+
+  <div class="stack">
+    <button class="btn blue" id="btn-random">🎲 Randomize Device</button>
+    <button class="btn primary" id="btn-open">🌐 Open Website</button>
+    <button class="btn danger" id="btn-clear">🗑 Clear Data</button>
+  </div>
+
+  <div class="log-card">
+    <div class="lbl">Log</div>
+    <pre id="log"></pre>
+  </div>
+</div>
+
+<div class="dev">
+  <span class="badge">♥ Developed By Yafi</span>
+</div>
+
+<script>
+const STORAGE_KEY = 'rb_state_v2';
+
+const UA_POOL = [
+  { ua: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36', platform: 'Linux armv8l', w: 1080, h: 2400 },
+  { ua: 'Mozilla/5.0 (Linux; Android 13; SM-S908B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36', platform: 'Linux armv8l', w: 1440, h: 3200 },
+  { ua: 'Mozilla/5.0 (Linux; Android 12; Redmi Note 11) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Mobile Safari/537.36', platform: 'Linux armv8l', w: 1080, h: 2400 },
+  { ua: 'Mozilla/5.0 (Android 14; Mobile; rv:126.0) Gecko/126.0 Firefox/126.0', platform: 'Linux armv8l', w: 1170, h: 2532 },
+  { ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1', platform: 'iPhone', w: 1179, h: 2556 },
+  { ua: 'Mozilla/5.0 (Linux; Android 13; OnePlus 11) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36', platform: 'Linux armv8l', w: 1440, h: 3168 }
+];
+
+const TZ_POOL = [
+  { tz: 'Asia/Dhaka', lat: 23.81, lon: 90.41 },
+  { tz: 'Asia/Kolkata', lat: 22.57, lon: 88.36 },
+  { tz: 'Asia/Jakarta', lat: -6.20, lon: 106.84 },
+  { tz: 'Asia/Manila', lat: 14.59, lon: 120.98 },
+  { tz: 'Asia/Karachi', lat: 24.86, lon: 67.00 },
+  { tz: 'Asia/Singapore', lat: 1.35, lon: 103.82 }
+];
+
+let state = null;
+let lastTestResult = null;
+
+function log(msg) {
+  const el = document.getElementById('log');
+  const ts = new Date().toTimeString().slice(0, 8);
+  el.textContent += `[${ts}] ${msg}\n`;
+  el.scrollTop = el.scrollHeight;
+}
+
+function hex(n) {
+  let s = '';
+  for (let i = 0; i < n; i++) s += '0123456789ABCDEF'[Math.floor(Math.random() * 16)];
+  return s;
+}
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function defaultState() {
+  return {
+    url: 'https://www.instagram.com/',
+    proxy: { server: '', port: '', user: '', pass: '' },
+    device: newDevice()
+  };
+}
+
+function newDevice() {
+  const uaEntry = pick(UA_POOL);
+  const tzEntry = pick(TZ_POOL);
+  return {
+    id: hex(16),
+    ua: uaEntry.ua,
+    platform: uaEntry.platform,
+    w: uaEntry.w,
+    h: uaEntry.h,
+    hw: pick([4, 6, 8, 12]),
+    seed: Math.floor(Math.random() * 999999),
+    tz: tzEntry.tz,
+    lat: tzEntry.lat + (Math.random() - 0.5) * 0.5,
+    lon: tzEntry.lon + (Math.random() - 0.5) * 0.5
+  };
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && p.device && p.device.id) {
+        state = p;
+        if (!state.proxy) state.proxy = { server: '', port: '', user: '', pass: '' };
+        return;
+      }
+    }
+  } catch (e) {}
+  state = defaultState();
+  saveState();
+}
+
+function render() {
+  if (!state) return;
+  document.getElementById('url').value = state.url || '';
+  document.getElementById('p-server').value = state.proxy.server || '';
+  document.getElementById('p-port').value   = state.proxy.port   || '';
+  document.getElementById('p-user').value   = state.proxy.user   || '';
+  document.getElementById('p-pass').value   = state.proxy.pass   || '';
+
+  document.getElementById('dev-id').textContent       = state.device.id;
+  document.getElementById('dev-platform').textContent = state.device.platform;
+  document.getElementById('dev-screen').textContent   = state.device.w + '×' + state.device.h;
+  document.getElementById('dev-tz').textContent       = state.device.tz;
+  document.getElementById('dev-geo').textContent      = state.device.lat.toFixed(2) + ',' + state.device.lon.toFixed(2);
+  document.getElementById('dev-hw').textContent       = state.device.hw + ' cores';
+  document.getElementById('ua-show').textContent      = state.device.ua;
+
+  renderProxyStatus();
+}
+
+function renderProxyStatus() {
+  const el = document.getElementById('proxy-status');
+  if (!state.proxy.server || !state.proxy.port) {
+    el.className = 'status idle';
+    el.textContent = 'Proxy not set';
+    return;
+  }
+  if (!lastTestResult) {
+    el.className = 'status idle';
+    el.textContent = `Proxy: ${state.proxy.server}:${state.proxy.port} — not tested`;
+    return;
+  }
+  if (lastTestResult.ok) {
+    el.className = 'status ok';
+    const flag = countryFlagEmoji(lastTestResult.countryCode);
+    el.textContent = `✅ OK · ${flag} ${lastTestResult.country} · ${lastTestResult.city} · IP ${lastTestResult.ip} · ${lastTestResult.isp}`;
+  } else {
+    el.className = 'status err';
+    el.textContent = `❌ ${lastTestResult.error || 'Test failed'}`;
+  }
+}
+
+function countryFlagEmoji(code) {
+  if (!code || code.length !== 2) return '🌍';
+  const A = 0x1F1E6;
+  const a = code.toUpperCase().charCodeAt(0) - 65;
+  const b = code.toUpperCase().charCodeAt(1) - 65;
+  return String.fromCodePoint(A + a, A + b);
+}
+
+function randomizeDevice() {
+  state.device = newDevice();
+  saveState();
+  render();
+  log(`🎲 New device ${state.device.id} · ${state.device.platform} · ${state.device.w}×${state.device.h} · tz ${state.device.tz}`);
+}
+
+async function testProxy() {
+  const server = document.getElementById('p-server').value.trim();
+  const port   = document.getElementById('p-port').value.trim();
+  const user   = document.getElementById('p-user').value.trim();
+  const pass   = document.getElementById('p-pass').value.trim();
+
+  if (!server || !port) { log('✗ Server + Port required'); return; }
+
+  state.proxy = { server, port, user, pass };
+  saveState();
+
+  const btn = document.getElementById('btn-test');
+  btn.disabled = true;
+  btn.textContent = '⏳ Testing...';
+  log(`🧪 Testing proxy ${server}:${port}`);
+
+  try {
+    if (!window.Capacitor || !window.Capacitor.registerPlugin) {
+      throw new Error('Native plugin not available — run in APK');
+    }
+    const P = window.Capacitor.registerPlugin('BrowserLauncher');
+    const res = await P.testProxy({ server, port, user, pass });
+
+    lastTestResult = res;
+    log(`✅ Proxy OK · ${res.ip} · ${res.country} · ${res.city}`);
+
+    if (res.timezone) {
+      state.device.tz = res.timezone;
+      log(`✓ Timezone set: ${res.timezone}`);
+    }
+    if (res.lat && res.lon) {
+      state.device.lat = res.lat;
+      state.device.lon = res.lon;
+      log(`✓ Geo set: ${res.lat.toFixed(2)},${res.lon.toFixed(2)}`);
+    }
+    saveState();
+    render();
+  } catch (e) {
+    lastTestResult = { ok: false, error: e.message || 'Unknown error' };
+    log(`❌ Proxy test fail: ${lastTestResult.error}`);
+    renderProxyStatus();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🧪 Test Proxy';
+  }
+}
+
+function buildStealth(d) {
+  return `
+    Object.defineProperty(navigator, 'webdriver', {get: () => undefined});
+    Object.defineProperty(navigator, 'platform', {get: () => '${d.platform}'});
+    Object.defineProperty(navigator, 'hardwareConcurrency', {get: () => ${d.hw}});
+    Object.defineProperty(navigator, 'deviceMemory', {get: () => 8});
+    Object.defineProperty(navigator, 'languages', {get: () => ['en-US','en']});
+    Object.defineProperty(navigator, 'plugins', {get: () => [1,2,3,4,5]});
+
+    const OrigPC = window.RTCPeerConnection;
+    if (OrigPC) {
+      window.RTCPeerConnection = function(cfg, cons) {
+        if (cfg && cfg.iceServers) cfg.iceServers = [];
+        const pc = new OrigPC(cfg, cons);
+        pc.addIceCandidate = () => Promise.resolve();
+        pc.createDataChannel = () => null;
+        return pc;
+      };
+      window.RTCPeerConnection.prototype = OrigPC.prototype;
+    }
+
+    const fakeGeo = {coords: {latitude: ${d.lat}, longitude: ${d.lon}, accuracy: 50}, timestamp: Date.now()};
+    navigator.geolocation.getCurrentPosition = (ok) => ok(fakeGeo);
+    navigator.geolocation.watchPosition = (ok) => { ok(fakeGeo); return 1; };
+
+    (function(){
+      const seed = ${d.seed};
+      const toDataURL = HTMLCanvasElement.prototype.toDataURL;
+      HTMLCanvasElement.prototype.toDataURL = function() {
+        const ctx = this.getContext('2d');
+        if (ctx) {
+          const img = ctx.getImageData(0, 0, this.width, this.height);
+          for (let i = 0; i < img.data.length; i += 4) {
+            img.data[i]   = (img.data[i]   + (seed % 7)) % 256;
+            img.data[i+1] = (img.data[i+1] + (seed % 5)) % 256;
+          }
+          ctx.putImageData(img, 0, 0);
+        }
+        return toDataURL.apply(this, arguments);
+      };
+    })();
+
+    (function(){
+      const gp = WebGLRenderingContext.prototype.getParameter;
+      WebGLRenderingContext.prototype.getParameter = function(p) {
+        if (p === 37445) return 'Intel Inc.';
+        if (p === 37446) return 'Intel Iris OpenGL Engine';
+        return gp.apply(this, arguments);
+      };
+    })();
+
+    (function(){
+      const o = AudioBuffer.prototype.getChannelData;
+      AudioBuffer.prototype.getChannelData = function() {
+        const a = o.apply(this, arguments);
+        for (let i = 0; i < a.length; i += 100) a[i] += 0.00001;
+        return a;
+      };
+    })();
+
+    const TZ = '${d.tz}';
+    const OrigDTF = Intl.DateTimeFormat;
+    Intl.DateTimeFormat = new Proxy(OrigDTF, {
+      construct(t, args) {
+        if (args[1]) args[1].timeZone = TZ;
+        else args[1] = { timeZone: TZ };
+        return new t(...args);
+      }
+    });
+
+    try {
+      Object.defineProperty(window.screen, 'width', {get: () => ${d.w}});
+      Object.defineProperty(window.screen, 'height', {get: () => ${d.h}});
+    } catch(e) {}
+
+    try { localStorage.setItem('rb_device_id', '${d.id}'); } catch(e) {}
+  `;
+}
+
+async function openBrowser() {
+  state.url = document.getElementById('url').value.trim() || 'https://www.instagram.com/';
+  state.proxy = {
+    server: document.getElementById('p-server').value.trim(),
+    port:   document.getElementById('p-port').value.trim(),
+    user:   document.getElementById('p-user').value.trim(),
+    pass:   document.getElementById('p-pass').value.trim()
+  };
+  saveState();
+  render();
+
+  if (!state.proxy.server || !state.proxy.port) {
+    if (!confirm('No proxy set. Website will open with your real IP. Continue?')) return;
+  }
+
+  const stealth = buildStealth(state.device);
+  log(`🌐 Opening ${state.url} · proxy ${state.proxy.server || 'none'}:${state.proxy.port || ''}`);
+
+  try {
+    if (window.Capacitor && window.Capacitor.registerPlugin) {
+      const P = window.Capacitor.registerPlugin('BrowserLauncher');
+      await P.open({
+        url: state.url,
+        ua: state.device.ua,
+        stealth,
+        server: state.proxy.server,
+        port:   state.proxy.port,
+        user:   state.proxy.user,
+        pass:   state.proxy.pass
+      });
+      return;
+    }
+  } catch (e) {
+    log('✗ Plugin error: ' + e.message);
+  }
+  window.open(state.url, '_blank');
+}
+
+document.getElementById('btn-random').addEventListener('click', randomizeDevice);
+document.getElementById('btn-test').addEventListener('click', testProxy);
+document.getElementById('btn-open').addEventListener('click', openBrowser);
+document.getElementById('btn-clear').addEventListener('click', () => {
+  if (!confirm('Clear all data?')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  lastTestResult = null;
+  state = defaultState();
+  saveState();
+  render();
+  log('🗑 Cleared');
+});
+
+document.getElementById('url').addEventListener('input', e => {
+  if (state) { state.url = e.target.value; saveState(); }
+});
+['p-server','p-port','p-user','p-pass'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => {
+    if (!state) return;
+    state.proxy = {
+      server: document.getElementById('p-server').value.trim(),
+      port:   document.getElementById('p-port').value.trim(),
+      user:   document.getElementById('p-user').value.trim(),
+      pass:   document.getElementById('p-pass').value.trim()
+    };
+    lastTestResult = null;
+    saveState();
+    renderProxyStatus();
+  });
+});
+
+loadState();
+render();
+log('[*] Random Browser ready · enter proxy → Test → Randomize → Open');
+</script>
+</body>
+</html>
