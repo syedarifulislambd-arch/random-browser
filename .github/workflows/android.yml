@@ -23,7 +23,7 @@ jobs:
       - name: Install Android SDK
         run: |
           sudo apt-get update
-          sudo apt-get install -y wget unzip python3
+          sudo apt-get install -y wget unzip
           wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdline-tools.zip
           mkdir -p $HOME/android-sdk/cmdline-tools
           unzip -q /tmp/cmdline-tools.zip -d $HOME/android-sdk/cmdline-tools
@@ -43,7 +43,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Register Kotlin files + Manifest + Dependency
+      - name: Copy Kotlin files
         run: |
           KOTLIN_DIR="android/app/src/main/java/com/yafi/randombrowser"
           mkdir -p "$KOTLIN_DIR"
@@ -51,41 +51,23 @@ jobs:
           cp android-plugin/WebViewPlugin.kt "$KOTLIN_DIR/WebViewPlugin.kt"
           cp android-plugin/MainActivity.kt "$KOTLIN_DIR/MainActivity.kt"
           rm -f "$KOTLIN_DIR/MainActivity.java"
+          ls -la "$KOTLIN_DIR"
 
-          python3 - << 'PYEOF'
-          import re
+      - name: Add androidx.webkit dependency
+        run: |
+          if ! grep -q "androidx.webkit" android/app/build.gradle; then
+            sed -i '/^dependencies {/a\    implementation "androidx.webkit:webkit:1.8.0"' android/app/build.gradle
+          fi
+          echo "=== build.gradle webkit check ==="
+          grep "androidx.webkit" android/app/build.gradle || echo "MISSING webkit"
 
-          # --- add androidx.webkit dependency ---
-          g = "android/app/build.gradle"
-          src = open(g).read()
-          if "androidx.webkit:webkit" not in src:
-              # append inside dependencies block (last closing brace)
-              idx = src.rfind("}")
-              src = src[:idx] + '    implementation "androidx.webkit:webkit:1.8.0"\n' + src[idx:]
-              open(g, "w").write(src)
-          print("✔ gradle updated")
-
-          # --- add WebViewActivity to manifest ---
-          m = "android/app/src/main/AndroidManifest.xml"
-          man = open(m).read()
-          if ".WebViewActivity" not in man:
-              entry = '''
-        <activity
-            android:name=".WebViewActivity"
-            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
-            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
-            android:hardwareAccelerated="true"
-            android:windowSoftInputMode="adjustResize" />
-'''
-              # insert before </application>
-              man = man.replace("</application>", entry + "    </application>")
-              open(m, "w").write(man)
-          print("✔ manifest updated")
-          PYEOF
-
-          echo "--- Verify ---"
-          grep "androidx.webkit" android/app/build.gradle
-          grep "WebViewActivity" android/app/src/main/AndroidManifest.xml
+      - name: Add WebViewActivity to manifest
+        run: |
+          if ! grep -q "WebViewActivity" android/app/src/main/AndroidManifest.xml; then
+            sed -i '/<application>/a\        <activity android:name=".WebViewActivity" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize" />' android/app/src/main/AndroidManifest.xml
+          fi
+          echo "=== manifest activity check ==="
+          grep "WebViewActivity" android/app/src/main/AndroidManifest.xml || echo "MISSING activity"
 
       - name: Build APK
         working-directory: android
