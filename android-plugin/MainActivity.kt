@@ -6,6 +6,10 @@ import com.getcapacitor.BridgeActivity
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        registerPlugin(WebViewPlugin::class.java)
+        try {
+            registerPlugin(WebViewPlugin::class.java)
+        } catch (e: Throwable) {
+            // plugin register fail holeo app crash hobe na
+        }
     }
 }
