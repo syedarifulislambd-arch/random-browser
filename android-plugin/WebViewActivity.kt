@@ -2,13 +2,11 @@ package com.yafi.randombrowser
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.net.http.SslError
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
-import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -16,10 +14,6 @@ import android.webkit.WebViewClient
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.webkit.ProxyConfig
-import androidx.webkit.ProxyController
-import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 
 class WebViewActivity : Activity() {
 
@@ -72,23 +66,27 @@ class WebViewActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
         )
 
-        val s = web.settings
-        s.javaScriptEnabled = true
-        s.domStorageEnabled = true
-        s.databaseEnabled = true
-        s.useWideViewPort = true
-        s.loadWithOverviewMode = true
-        s.allowFileAccess = true
-        s.allowContentAccess = true
-        s.setSupportMultipleWindows(true)
-        s.javaScriptCanOpenWindowsAutomatically = true
-        s.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-        if (ua.isNotEmpty()) s.userAgentString = ua
+        try {
+            val s = web.settings
+            s.javaScriptEnabled = true
+            s.domStorageEnabled = true
+            s.databaseEnabled = true
+            s.useWideViewPort = true
+            s.loadWithOverviewMode = true
+            s.allowFileAccess = true
+            s.allowContentAccess = true
+            s.setSupportMultipleWindows(true)
+            s.javaScriptCanOpenWindowsAutomatically = true
+            s.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            if (ua.isNotEmpty()) s.userAgentString = ua
+        } catch (e: Exception) { }
 
-        val cm = CookieManager.getInstance()
-        cm.setAcceptCookie(true)
-        cm.setAcceptThirdPartyCookies(web, true)
-        cm.flush()
+        try {
+            val cm = CookieManager.getInstance()
+            cm.setAcceptCookie(true)
+            cm.setAcceptThirdPartyCookies(web, true)
+            cm.flush()
+        } catch (e: Exception) { }
 
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, u: String?) {
@@ -99,33 +97,58 @@ class WebViewActivity : Activity() {
             override fun onReceivedHttpAuthRequest(
                 view: WebView?, handler: HttpAuthHandler?, host: String?, realm: String?
             ) {
-                if (pUser.isNotEmpty()) handler?.proceed(pUser, pPass)
-                else super.onReceivedHttpAuthRequest(view, handler, host, realm)
-            }
-
-            override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: SslError?) {
-                handler?.proceed()
+                try {
+                    if (pUser.isNotEmpty()) handler?.proceed(pUser, pPass)
+                    else super.onReceivedHttpAuthRequest(view, handler, host, realm)
+                } catch (e: Exception) { }
             }
         }
         web.webChromeClient = WebChromeClient()
 
-        if (stealth.isNotEmpty()) {
-            try {
-                if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                    WebViewCompat.addDocumentStartJavaScript(web, stealth, setOf("*"))
+        // STEALTH + PROXY — wrapped try/catch (webkit er class na thakleo crash hobe na)
+        try {
+            if (stealth.isNotEmpty()) {
+                val webkitFeature = Class.forName("androidx.webkit.WebViewFeature")
+                val docStart = webkitFeature.getField("DOCUMENT_START_SCRIPT").get(null) as String
+                val isSupported = webkitFeature.getMethod("isFeatureSupported", String::class.java)
+                    .invoke(null, docStart) as Boolean
+                if (isSupported) {
+                    val compat = Class.forName("androidx.webkit.WebViewCompat")
+                    val method = compat.getMethod(
+                        "addDocumentStartJavaScript",
+                        WebView::class.java, String::class.java, Set::class.java
+                    )
+                    method.invoke(null, web, stealth, setOf("*"))
                 }
-            } catch (e: Exception) { }
+            }
+        } catch (e: Throwable) {
+            // stealth fail holeo WebView cholbe
         }
 
-        if (pServer.isNotEmpty() && pPort.isNotEmpty()) {
-            try {
-                if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
-                    val cfg = ProxyConfig.Builder()
-                        .addProxyRule("$pServer:$pPort")
-                        .build()
-                    ProxyController.getInstance().setProxyOverride(cfg, {}, {})
+        try {
+            if (pServer.isNotEmpty() && pPort.isNotEmpty()) {
+                val wf = Class.forName("androidx.webkit.WebViewFeature")
+                val proxyOverride = wf.getField("PROXY_OVERRIDE").get(null) as String
+                val supported = wf.getMethod("isFeatureSupported", String::class.java)
+                    .invoke(null, proxyOverride) as Boolean
+                if (supported) {
+                    val pcb = Class.forName("androidx.webkit.ProxyConfig\$Builder")
+                    val builder = pcb.getDeclaredConstructor().newInstance()
+                    pcb.getMethod("addProxyRule", String::class.java)
+                        .invoke(builder, "$pServer:$pPort")
+                    val cfg = pcb.getMethod("build").invoke(builder)
+                    val pc = Class.forName("androidx.webkit.ProxyController")
+                    val instance = pc.getMethod("getInstance").invoke(null)
+                    val cfgClass = Class.forName("androidx.webkit.ProxyConfig")
+                    val setOverride = pc.getMethod(
+                        "setProxyOverride",
+                        cfgClass, Map::class.java, Runnable::class.java
+                    )
+                    setOverride.invoke(instance, cfg, emptyMap<String, String>(), Runnable {})
                 }
-            } catch (e: Exception) { }
+            }
+        } catch (e: Throwable) {
+            // proxy set fail holeo WebView cholbe
         }
 
         web.loadUrl(url)
