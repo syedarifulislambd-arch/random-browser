@@ -1,0 +1,71 @@
+name: Build Random Browser APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install Android SDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget unzip
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdline-tools.zip
+          mkdir -p $HOME/android-sdk/cmdline-tools
+          unzip -q /tmp/cmdline-tools.zip -d $HOME/android-sdk/cmdline-tools
+          mv $HOME/android-sdk/cmdline-tools/cmdline-tools $HOME/android-sdk/cmdline-tools/latest
+          echo "ANDROID_HOME=$HOME/android-sdk" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> $GITHUB_ENV
+          echo "$HOME/android-sdk/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          yes | $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Install Capacitor
+        run: npm install
+
+      - name: Init Capacitor
+        run: |
+          npx cap init "Random Browser" com.yafi.randombrowser --web-dir=www
+          npx cap add android
+          npx cap sync android
+
+      - name: Register Kotlin files
+        run: |
+          KOTLIN_DIR="android/app/src/main/java/com/yafi/randombrowser"
+          mkdir -p "$KOTLIN_DIR"
+          cp android-plugin/WebViewActivity.kt "$KOTLIN_DIR/WebViewActivity.kt"
+          cp android-plugin/WebViewPlugin.kt "$KOTLIN_DIR/WebViewPlugin.kt"
+          cp android-plugin/MainActivity.kt "$KOTLIN_DIR/MainActivity.kt"
+          rm -f "$KOTLIN_DIR/MainActivity.java"
+
+          sed -i "/^dependencies {/a \    implementation 'androidx.webkit:webkit:1.11.0'" android/app/build.gradle
+
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i '/<application>/a \
+            \        <activity android:name=".WebViewActivity" android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize" />' "$MANIFEST"
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: random-browser-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
